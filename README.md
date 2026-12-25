@@ -84,9 +84,9 @@ If SysPulse is useful to you, consider supporting its development. 💙
 
 | | Method | Network | Address |
 |:---:|:---|:---:|:---|
-| 🪙 | **Crypto** | `TRC-20` | `THE9R17iLeBTgq2d9FprJkPTjZuWGmt8p3` |
+| 🪙 | **USDT** | `TRC-20` | `THE9R17iLeBTgq2d9FprJkPTjZuWGmt8p3` |
 
-> 📋 Click the copy icon next to the address to copy it, and please send funds **only via the TRC-20 network**.
+> 📋 Click the copy icon next to the address to copy it, and please send **USDT only via the TRC-20 network**.
 
 Thank you for keeping the project running! 🙏
 
