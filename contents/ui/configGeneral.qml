@@ -6,10 +6,13 @@ import org.kde.kirigami as Kirigami
 import "i18n.js" as I18n
 import "themes.js" as Themes
 
+// configGeneral.qml - "General" settings page: interface language, update interval
+// and block order (move blocks left / right, reset), with a compact live preview.
 // SysPulse settings · section "General": language, update interval, block order + compact live preview
 KCM.SimpleKCM {
     id: root
 
+    // Settings values exposed by the Plasma config dialog (cfg_<key> is saved on Apply).
     property string cfg_language
     property string cfg_languageDefault
     property int cfg_updateIntervalMs
@@ -17,6 +20,7 @@ KCM.SimpleKCM {
     property string cfg_metricOrder
     property string cfg_metricOrderDefault
 
+    // Normalised interface language used for the labels on this page.
     readonly property string lang: I18n.norm(cfg_language)
     // preview follows the style chosen in the Appearance section: the dialog's pending
     // cfg_themeStyle when it is exposed here, otherwise the saved widget style
@@ -24,6 +28,7 @@ KCM.SimpleKCM {
     readonly property string styleId: Themes.norm(cfg_themeStyle ? cfg_themeStyle : savedCfg("themeStyle", cfg_themeStyle))
     readonly property var orderList: Themes.order(cfg_metricOrder)
     readonly property string orderStr: orderList.join(",")
+    /** Move the metric block at index i one position left (dir = -1) or right (dir = +1) and store the new order in cfg_metricOrder. */
     function moveBlock(i, dir) {
         var a = orderList.slice()
         var j = i + dir
@@ -31,6 +36,7 @@ KCM.SimpleKCM {
         var t = a[i]; a[i] = a[j]; a[j] = t
         cfg_metricOrder = a.join(",")
     }
+    /** Translate a string key into the current interface language. */
     function tr(key) { return I18n.t(lang, key) }
 
     // Read a saved value from the widget config (plasmoid is provided by the Plasma config dialog;
@@ -48,6 +54,7 @@ KCM.SimpleKCM {
     implicitHeight: Kirigami.Units.gridUnit * 26
 
     // gently fluctuating sample telemetry for the live previews
+    // Gently fluctuating sample telemetry for the live preview.
     property real sCpu: 42
     property real sRam: 64
     property real sGpu: 29
@@ -56,7 +63,9 @@ KCM.SimpleKCM {
     property var hRam: [60, 61, 62, 62, 63, 63, 64, 64, 63, 64, 65, 64, 64, 64]
     property var hGpu: [10, 18, 35, 60, 48, 30, 22, 25, 40, 33, 27, 31, 29, 29]
     property var hSwap: [8, 8, 9, 9, 10, 10, 10, 11, 11, 10, 11, 11, 11, 11]
+    /** Random-walk a sample value by up to amp/2, clamped to [lo, hi]. */
     function walk(v, amp, lo, hi) { return Math.max(lo, Math.min(hi, v + (Math.random() - 0.5) * amp)) }
+    /** Append v to a sample history array, keeping at most 30 values. */
     function push(arr, v) { var a = arr.slice(); a.push(v); while (a.length > 30) a.shift(); return a }
     Timer {
         interval: 900; repeat: true; running: true

@@ -7,9 +7,14 @@ import org.kde.plasma.plasma5support 2.0 as P5Support
 import "i18n.js" as I18n
 import "themes.js" as Themes
 
+// main.qml - root component of the SysPulse widget.
+// Periodically runs contents/code/syspulse-stats.py, stores the CPU / RAM / GPU / swap
+// readings and their recent history, and shows them in the panel (compactRepresentation,
+// drawn by PanelBar) and in the detail popup (fullRepresentation, four BentoCard items).
 PlasmoidItem {
     id: root
 
+    // Latest telemetry received from syspulse-stats.py (percentages are 0..100, memory values are bytes).
     property real cpu: 0
     property real ram: 0
     property real swap: 0
@@ -29,25 +34,31 @@ PlasmoidItem {
     property bool haveData: false
     property string lastError: ""
 
+    // Rolling history (last 30 samples) of each metric, used by the sparklines.
     property var cpuHist: []
     property var ramHist: []
     property var gpuHist: []
     property var swapHist: []
 
+    // Normalised settings: interface language, design style and metric block order.
     readonly property string lang: I18n.norm(Plasmoid.configuration.language)
     readonly property string styleId: Themes.norm(Plasmoid.configuration.themeStyle)
     readonly property var metricOrder: Themes.order(Plasmoid.configuration.metricOrder)
+    /** Translate a string key into the configured interface language. */
     function tr(key) { return I18n.t(lang, key) }
 
     Plasmoid.backgroundHints: PlasmaCore.Types.DefaultBackground
 
+    /** Format a byte count as "x.y GiB" with the localised unit. */
     function gib(bytes) { return (bytes / 1073741824).toFixed(1) + " " + tr("gib") }
+    /** Return a copy of the history array with v appended, keeping at most the last 30 samples. */
     function pushHist(arr, v) {
         var a = arr.slice()
         a.push(v)
         while (a.length > 30) a.shift()
         return a
     }
+    /** Return the local filesystem path of contents/code/syspulse-stats.py inside the installed package. */
     function scriptPath() {
         var u = Qt.resolvedUrl("../code/syspulse-stats.py").toString()
         if (u.indexOf("file://") === 0) u = u.substring(7)
@@ -55,11 +66,13 @@ PlasmoidItem {
     }
     readonly property string command: "python3 '" + scriptPath() + "'"
 
+    /** Run the telemetry script once; the result arrives in statsSource.onNewData. */
     function poll() {
         statsSource.disconnectSource(command)
         statsSource.connectSource(command)
     }
 
+    // Runs syspulse-stats.py and parses its JSON output into the properties above.
     P5Support.DataSource {
         id: statsSource
         engine: "executable"
@@ -99,6 +112,7 @@ PlasmoidItem {
         if (isNaN(v) || v <= 0) v = 1500
         return Math.max(250, Math.min(60000, v))
     }
+    /** Build the localised "refresh 1.5 s" label shown in the popup header. */
     function refreshLabel() {
         var ms = root.updateIntervalMs
         var txt
@@ -108,6 +122,7 @@ PlasmoidItem {
         return root.lang === "zh" ? "每 " + txt + " " + root.tr("refreshWord") : root.tr("refreshWord") + " " + txt
     }
 
+    // Periodic refresh at the configured interval; polls immediately when the interval changes.
     Timer {
         id: pollTimer
         interval: root.updateIntervalMs
@@ -127,6 +142,7 @@ PlasmoidItem {
                     + (gpuMemTotal > 0 ? ", VRAM " + Math.round(gpuMemUsed) + " / " + Math.round(gpuMemTotal) + " " + tr("mib") : "")
                     + "\nSwap " + gib(swapUsed) + " / " + gib(swapTotal)
 
+    // Panel representation: the compact PanelBar; a left click toggles the detail popup.
     compactRepresentation: Item {
         id: compact
         readonly property bool vertical: Plasmoid.formFactor === PlasmaCore.Types.Vertical
@@ -169,6 +185,7 @@ PlasmoidItem {
         }
     }
 
+    // Detail popup: header with status dot and refresh label, plus a 2x2 grid of BentoCard items in the configured order.
     fullRepresentation: Item {
         id: full
         Layout.minimumWidth: 380

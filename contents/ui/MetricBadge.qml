@@ -1,26 +1,37 @@
 import QtQuick
 
+// MetricBadge.qml - one metric indicator (icon / ring / bar / dial plus percentage)
+// for a single metric (cpu, ram, gpu or swap). Rendering depends on "style", one of
+// the 12 SysPulse styles; each style is a separate component loaded on demand.
 // One metric indicator. Rendering depends on "style" (one of the 12 SysPulse styles).
 Item {
     id: m
+    // Design style identifier; selects which of the 12 visual variants below is loaded.
     property string style: "glass_pill"
     property string kind: "cpu"          // cpu | ram | gpu | swap
+    // Current metric value in percent (0..100).
     property real value: 0
+    // Accent colour of this metric in the current style.
     property color baseColor: "#38bdf8"
+    // Recent values of this metric, drawn by the sparkline style.
     property var history: []
     property real h: 30                  // available height
     property bool loadShift: true        // shift hue toward amber/red with load (glass/liquid)
 
+    // Animated value that smoothly follows "value".
     property real shown: 0
     Behavior on shown { NumberAnimation { duration: 750; easing.type: Easing.OutCubic } }
     onValueChanged: shown = Math.max(0, Math.min(100, value))
     Component.onCompleted: shown = Math.max(0, Math.min(100, value))
 
+    /** Linearly interpolate between two colours a and b by factor t (0..1). */
     function mix(a, b, t) {
         a = Qt.color(a); b = Qt.color(b); t = Math.max(0, Math.min(1, t))
         return Qt.rgba(a.r + (b.r - a.r) * t, a.g + (b.g - a.g) * t, a.b + (b.b - a.b) * t, 1)
     }
+    /** Return colour c with alpha a (0..1). */
     function alpha(c, a) { c = Qt.color(c); return Qt.rgba(c.r, c.g, c.b, a) }
+    // Effective accent colour: baseColor, shifted toward amber/red with load when loadShift is enabled.
     property color accent: {
         if (!loadShift) return baseColor
         var v = shown
@@ -29,7 +40,9 @@ Item {
         return mix("#fbbf24", "#fb7185", (v - 80) / 20)
     }
     Behavior on accent { ColorAnimation { duration: 600; easing.type: Easing.OutCubic } }
+    // True when the load is high (80 % or more).
     readonly property bool hot: value >= 80
+    // Display strings: rounded percentage, upper-case metric tag and the monospace font family.
     readonly property string pct: Math.round(shown) + "%"
     readonly property string tag: kind.toUpperCase()
     readonly property string mono: "DejaVu Sans Mono"

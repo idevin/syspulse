@@ -1,6 +1,18 @@
 .pragma library
 
+/**
+ * @file i18n.js
+ * Interface translations for SysPulse (loaded as a .pragma library).
+ * Supported languages: "en" (English, default), "ru" (Russian), "de" (German)
+ * and "zh" (Simplified Chinese). Strings may contain the placeholders %1 and %2,
+ * which f() replaces with values. Style names and descriptions live under the
+ * "styles" key as [name, description] pairs indexed by style identifier.
+ */
 // SysPulse interface strings: en, ru, de, zh (Simplified Chinese)
+/**
+ * Translation table: language code -> { string key -> text }.
+ * @type {Object.<string, Object.<string, *>>}
+ */
 var S = {
 en: {
   subtitle: "· real-time system",
@@ -172,20 +184,55 @@ zh: {
 }
 };
 
+/**
+ * Normalise a language code to one of "en", "ru", "de", "zh".
+ * Accepts aliases ("rus", "chinese", "cn") and regional forms such as "zh_CN";
+ * unknown or empty values fall back to "en".
+ * @param {string} lang Language code from the widget configuration.
+ * @returns {string} A supported language code.
+ */
 function norm(lang) {
     lang = String(lang || "en").toLowerCase();
     if (lang === "rus") lang = "ru";
     if (lang.indexOf("zh") === 0 || lang === "chinese" || lang === "cn") lang = "zh";
     return S[lang] ? lang : "en";
 }
+/**
+ * Look up a translated string.
+ * Falls back to the English text when the key is missing in the chosen language,
+ * and to the key itself when it is missing in English too.
+ * @param {string} lang Language code (normalised internally).
+ * @param {string} key String key, e.g. "settingsTitle".
+ * @returns {*} Translated text (or the styles object for key "styles").
+ */
 function t(lang, key) {
     var l = S[norm(lang)];
     var v = l[key];
     if (v === undefined) v = S.en[key];
     return v === undefined ? key : v;
 }
+/**
+ * Look up a translated string and substitute the placeholders %1 and %2.
+ * @param {string} lang Language code.
+ * @param {string} key String key of a template containing %1 (and optionally %2).
+ * @param {*} a Value for %1.
+ * @param {*} [b] Value for %2.
+ * @returns {string} Formatted text.
+ */
 function f(lang, key, a, b) {
     return String(t(lang, key)).replace("%1", a).replace("%2", b);
 }
+/**
+ * Return the localised display name of a design style (or the id if unknown).
+ * @param {string} lang Language code.
+ * @param {string} id Style identifier.
+ * @returns {string}
+ */
 function styleName(lang, id) { var s = t(lang, "styles")[id]; return s ? s[0] : id; }
+/**
+ * Return the localised short description of a design style (or "" if unknown).
+ * @param {string} lang Language code.
+ * @param {string} id Style identifier.
+ * @returns {string}
+ */
 function styleDesc(lang, id) { var s = t(lang, "styles")[id]; return s ? s[1] : ""; }

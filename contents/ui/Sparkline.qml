@@ -1,16 +1,21 @@
 import QtQuick
 
+// Sparkline.qml - small history chart used in the popup cards and the sparkline style.
 // Minimal live sparkline (area + line), 0..100 scale.
 Canvas {
     id: sp
+    // Samples (0..100), oldest first; the newest sample is drawn at the right edge.
     property var values: []
+    // Line colour; the area below the line is filled with a fading gradient of it.
     property color lineColor: "#38bdf8"
+    // Number of samples the full width corresponds to.
     property int capacity: 30
     antialiasing: true
     onValuesChanged: requestPaint()
     onLineColorChanged: requestPaint()
     onWidthChanged: requestPaint()
     onHeightChanged: requestPaint()
+    // Draw grid lines, the gradient area, the line and a dot on the latest sample.
     onPaint: {
         var ctx = getContext("2d")
         ctx.reset()
@@ -25,6 +30,7 @@ Canvas {
         if (n < 2) return
         var step = width / (capacity - 1)
         var x0 = width - (n - 1) * step
+        /** Map a 0..100 value to a y coordinate, leaving a 2 px margin. */
         function yOf(v) { return height - 2 - (Math.max(0, Math.min(100, v)) / 100) * (height - 4) }
         var grad = ctx.createLinearGradient(0, 0, 0, height)
         var c = Qt.color(lineColor)

@@ -1,25 +1,34 @@
 import QtQuick
 import "themes.js" as Themes
 
+// PanelBar.qml - the SysPulse panel bar: lays out the CPU / RAM / GPU / swap MetricBadge
+// items in the configured order inside a style-specific frame (pill, HUD chassis,
+// terminal line, ...). Supports horizontal and vertical panels.
 // The SysPulse panel bar. Used by the real panel widget AND by the settings previews,
 // so previews are rendered by exactly the same code as the live widget.
 Item {
     id: bar
+    // Design style identifier and the current metric values (percent, 0..100).
     property string style: "glass_pill"
     property real cpu: 0
     property real ram: 0
     property real gpu: 0
     property real swap: 0
+    // Recent history of each metric, forwarded to styles that draw sparklines.
     property var cpuHist: []
     property var ramHist: []
     property var gpuHist: []
     property var swapHist: []
+    // Height available in the panel (the panel thickness minus layout padding).
     property real barHeight: 36
+    // Block order setting; "order" is its parsed, validated list of metric keys.
     property string metricOrder: "cpu,ram,gpu,swap"
     readonly property var order: Themes.order(metricOrder)
     // extra pixels the frame may grow beyond barHeight (into the panel padding)
+    // Extra pixels the frame may grow beyond barHeight (into the panel padding).
     property real extraHeight: 0
 
+    // Normalised style identifier and its theme definition.
     readonly property string st: Themes.norm(style)
     readonly property var th: Themes.get(st)
 
@@ -29,6 +38,7 @@ Item {
     height: implicitHeight
 
     // retro terminal blinking cursor phase
+    // Retro terminal style: blinking cursor phase.
     property bool cursorOn: true
     Timer { interval: 530; repeat: true; running: bar.st === "retro_terminal"; onTriggered: bar.cursorOn = !bar.cursorOn }
 
@@ -85,6 +95,7 @@ Item {
             onPaint: {
                 var ctx = getContext("2d"); ctx.reset()
                 var c = Math.min(9, height * 0.3)
+                /** Trace the style-specific outline of the bar frame, inset by the given amount (used for fills and clips). */
                 function path(inset) {
                     var w = width - inset, h = height - inset, o = inset / 2
                     ctx.beginPath()

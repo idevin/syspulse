@@ -2,18 +2,29 @@ import QtQuick
 import QtQuick.Layouts
 import "themes.js" as Themes
 
+// BentoCard.qml - one detail card of the popup (Bento grid): metric indicator, big
+// percentage, title, detail lines and a history sparkline.
+// Popup detail card; appearance follows the selected style.
 // Popup detail card; appearance follows the selected style.
 Rectangle {
     id: card
+    // Design style identifier.
     property string style: "glass_pill"
+    // Card title, e.g. "CPU · PROCESSOR".
     property string title: ""
+    // Metric shown by this card: cpu | ram | gpu | swap.
     property string kind: "cpu"
+    // Metric value in percent (0..100).
     property real value: 0
+    // Accent colour of the metric.
     property color baseColor: "#38bdf8"
+    // Detail lines under the percentage (e.g. memory used / total, GPU name, load average).
     property string primary: ""
     property string secondary: ""
+    // Recent values drawn as a sparkline at the bottom of the card.
     property var history: []
 
+    // Normalised style, its theme definition, and text colours for dark / light styles.
     readonly property string st: Themes.norm(style)
     readonly property var th: Themes.get(st)
     readonly property bool mono: th.mono
@@ -110,8 +121,11 @@ Rectangle {
                 // width of the left-most graphic (ring / tube / dial) inside the badge, in badge coordinates
                 property real graphicWidth: 28
                 property int revision: 0
+                /** Return true if the item is a Text element (labels are excluded from the graphic bounds). */
                 function isText(o) { return o.text !== undefined && o.font !== undefined }
+                /** Return true if the item is the Loader that holds the style component inside MetricBadge. */
                 function isLoader(o) { return o.item !== undefined && o.status !== undefined && o.sourceComponent !== undefined }
+                /** Measure the style graphic inside the embedded MetricBadge and set graphicWidth / graphicBottom so only the graphic, not its label, is shown. */
                 function recompute() {
                     var loader = null
                     for (var i = 0; i < badge.children.length; i++)

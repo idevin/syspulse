@@ -1,9 +1,35 @@
 .pragma library
 
+/**
+ * @file themes.js
+ * Design-style definitions for SysPulse, shared by the panel bar, the popup
+ * cards and both settings pages (loaded as a .pragma library).
+ *
+ * @typedef {Object} Theme
+ * @property {{cpu: string, ram: string, gpu: string, swap: string}} colors
+ *   Accent colour (CSS hex) of each metric block in this style.
+ * @property {boolean} loadShift
+ *   When true, MetricBadge shifts the accent hue toward amber/red as the load rises.
+ * @property {string} popupBg
+ *   Background colour of the detail popup; an empty string keeps the default Plasma background.
+ * @property {number} cardRadius  Corner radius of the popup Bento cards, in pixels.
+ * @property {number} cardBorder  Border width of the popup Bento cards, in pixels.
+ * @property {boolean} mono       Whether the style prefers a monospace font.
+ * @property {boolean} upper      Whether the style prefers upper-case labels.
+ */
+
+/**
+ * Style identifiers in the order they are listed in the Appearance settings gallery.
+ * @type {string[]}
+ */
 var ORDER = ["glass_pill", "cyber_neon", "liquid_bars", "minimal_mono", "retro_terminal",
              "dynamic_island", "brutalist_bold", "aurora_glow", "analog_dial", "spark_live",
              "clean_rings", "pure_icons"];
 
+/**
+ * Theme table: style identifier -> Theme object (see the Theme schema above).
+ * @type {Object.<string, Theme>}
+ */
 var T = {
   glass_pill:     { colors: { cpu: "#38bdf8", ram: "#a78bfa", gpu: "#34d399", swap: "#f472b6" }, loadShift: true,
                     popupBg: "", cardRadius: 14, cardBorder: 1, mono: false, upper: false },
@@ -31,13 +57,41 @@ var T = {
                     popupBg: "", cardRadius: 14, cardBorder: 1, mono: false, upper: false }
 };
 
+/**
+ * Return the Theme object for a style identifier, falling back to "glass_pill".
+ * @param {string} id Style identifier.
+ * @returns {Theme}
+ */
 function get(id) { return T[id] ? T[id] : T.glass_pill; }
+/**
+ * Normalise a style identifier: return it unchanged if known, otherwise "glass_pill".
+ * @param {string} id Style identifier from the widget configuration.
+ * @returns {string} A valid style identifier.
+ */
 function norm(id) { return T[id] ? id : "glass_pill"; }
+/**
+ * Return the accent colour of one metric in a style.
+ * @param {string} id Style identifier.
+ * @param {string} kind Metric key: "cpu", "ram", "gpu" or "swap".
+ * @returns {string} CSS colour.
+ */
 function color(id, kind) { return get(id).colors[kind] || "#38bdf8"; }
 
 // Metric block order: parse "cpu,ram,gpu,swap" safely (dedupe, drop invalid keys,
 // append any missing metric so all four blocks are always present).
+/**
+ * Default order of the four metric blocks.
+ * @type {string[]}
+ */
 var DEFAULT_ORDER = ["cpu", "ram", "gpu", "swap"];
+/**
+ * Parse a block-order setting such as "cpu,ram,gpu,swap" into a list of metric keys.
+ * Commas, semicolons and whitespace are accepted as separators; duplicates and
+ * unknown keys are dropped, and any missing metric is appended so that all four
+ * blocks are always present exactly once.
+ * @param {string} str Order string from the widget configuration.
+ * @returns {string[]} Four metric keys in display order.
+ */
 function order(str) {
     var out = [];
     var parts = String(str || "").toLowerCase().split(/[,;\s]+/);
