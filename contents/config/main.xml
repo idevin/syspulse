@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kcfg xmlns="http://www.kde.org/standards/kcfg/1.0"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="http://www.kde.org/standards/kcfg/1.0
+      http://www.kde.org/standards/kcfg/1.0/kcfg.xsd">
+  <kcfgfile name=""/>
+  <group name="General">
+    <entry name="language" type="String">
+      <label>Interface language: en, ru, de, zh</label>
+      <default>en</default>
+    </entry>
+    <entry name="themeStyle" type="String">
+      <label>Design style</label>
+      <default>glass_pill</default>
+    </entry>
+    <entry name="updateIntervalMs" type="Int">
+      <label>Update interval in milliseconds</label>
+      <default>1500</default>
+      <min>250</min>
+      <max>60000</max>
+    </entry>
+    <entry name="metricOrder" type="String">
+      <label>Order of the sensor blocks: cpu, ram, gpu, swap</label>
+      <default>cpu,ram,gpu,swap</default>
+    </entry>
+  </group>
+</kcfg>
