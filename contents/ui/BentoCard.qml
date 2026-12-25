@@ -23,6 +23,8 @@ Rectangle {
     property string secondary: ""
     // Recent values drawn as a sparkline at the bottom of the card.
     property var history: []
+    // User setting "animateIcons": forwarded to the embedded MetricBadge icon.
+    property bool animateIcons: true
 
     // Normalised style, its theme definition, and text colours for dark / light styles.
     readonly property string st: Themes.norm(style)
@@ -114,7 +116,10 @@ Rectangle {
                 id: indicator
                 readonly property bool shown: card.st !== "spark_live" && card.st !== "retro_terminal" && card.st !== "minimal_mono" && card.st !== "brutalist_bold"
                 visible: shown
-                clip: card.st !== "analog_dial"
+                // No clipping here: the duplicate percentage / tag of the embedded badge is hidden
+                // instead (hideLabels), so rings, icons and glow halos that extend past the graphic
+                // bounds (glass-pill hot glow: 4 px on every side, aurora halo) are never cut off.
+                clip: false
                 Layout.preferredWidth: shown ? graphicWidth : 0
                 Layout.preferredHeight: 40
 
@@ -125,8 +130,14 @@ Rectangle {
                 function isText(o) { return o.text !== undefined && o.font !== undefined }
                 /** Return true if the item is the Loader that holds the style component inside MetricBadge. */
                 function isLoader(o) { return o.item !== undefined && o.status !== undefined && o.sourceComponent !== undefined }
+                /** Hide every Text item inside the embedded MetricBadge (its small duplicate percentage / tag). */
+                function hideLabels(o) {
+                    if (isText(o)) { o.visible = false; return }
+                    for (var i = 0; i < o.children.length; i++) hideLabels(o.children[i])
+                }
                 /** Measure the style graphic inside the embedded MetricBadge and set graphicWidth / graphicBottom so only the graphic, not its label, is shown. */
                 function recompute() {
+                    hideLabels(badge)
                     var loader = null
                     for (var i = 0; i < badge.children.length; i++)
                         if (isLoader(badge.children[i])) loader = badge.children[i]
@@ -160,11 +171,11 @@ Rectangle {
                 Item {
                     id: analogClip
                     visible: indicator.analog
-                    clip: true
+                    clip: false
                     anchors.left: parent.left
                     anchors.top: parent.top
                     width: parent.width
-                    height: Math.min(parent.height, indicator.graphicBottom)
+                    height: Math.min(parent.height, indicator.graphicBottom + 2)
                 }
                 Timer { id: recomputeTimer; interval: 0; onTriggered: indicator.recompute() }
                 onRevisionChanged: recomputeTimer.restart()
@@ -178,6 +189,7 @@ Rectangle {
                     history: card.history
                     baseColor: card.st === "glass_pill" ? card.baseColor : Themes.color(card.st, card.kind)
                     loadShift: card.st === "glass_pill"
+                    animateIcons: card.animateIcons
                     h: 40
                     width: implicitWidth
                     height: 40

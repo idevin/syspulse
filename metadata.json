@@ -6,7 +6,7 @@
         "Description": "Animated CPU, RAM, GPU and Swap monitor for the Plasma panel with 12 design styles",
         "Icon": "utilities-system-monitor",
         "Category": "System Information",
-        "Version": "2.0.0",
+        "Version": "2.1.0",
         "License": "GPL-3.0-or-later",
         "Authors": [
             {

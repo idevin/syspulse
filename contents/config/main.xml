@@ -23,5 +23,10 @@
       <label>Order of the sensor blocks: cpu, ram, gpu, swap</label>
       <default>cpu,ram,gpu,swap</default>
     </entry>
+    <!-- Real-time, load-driven animation of the CPU / RAM / GPU / swap icons (panel, popup and previews). -->
+    <entry name="animateIcons" type="Bool">
+      <label>Animate the metric icons in real time according to load</label>
+      <default>true</default>
+    </entry>
   </group>
 </kcfg>

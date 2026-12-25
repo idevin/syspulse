@@ -44,6 +44,8 @@ PlasmoidItem {
     readonly property string lang: I18n.norm(Plasmoid.configuration.language)
     readonly property string styleId: Themes.norm(Plasmoid.configuration.themeStyle)
     readonly property var metricOrder: Themes.order(Plasmoid.configuration.metricOrder)
+    // User setting "animateIcons": real-time, load-driven animation of the CPU / RAM / GPU / swap icons.
+    readonly property bool animateIcons: Plasmoid.configuration.animateIcons !== false
     /** Translate a string key into the configured interface language. */
     function tr(key) { return I18n.t(lang, key) }
 
@@ -180,6 +182,7 @@ PlasmoidItem {
             extraHeight: compact.panelExtra
             metricOrder: root.metricOrder.join(",")
             style: root.styleId
+            animateIcons: root.animateIcons
             cpu: root.cpu; ram: root.ram; gpu: root.gpu; swap: root.swap
             cpuHist: root.cpuHist; ramHist: root.ramHist; gpuHist: root.gpuHist; swapHist: root.swapHist
         }
@@ -295,6 +298,7 @@ PlasmoidItem {
                         Layout.fillWidth: true; Layout.fillHeight: true
                         style: root.styleId
                         kind: k
+                        animateIcons: root.animateIcons
                         title: root.tr(k + "Title")
                         baseColor: Themes.color(root.styleId, k)
                         value: k === "cpu" ? root.cpu : k === "ram" ? root.ram : k === "gpu" ? root.gpu : root.swap

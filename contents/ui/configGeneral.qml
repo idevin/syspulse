@@ -19,12 +19,17 @@ KCM.SimpleKCM {
     property int cfg_updateIntervalMsDefault
     property string cfg_metricOrder
     property string cfg_metricOrderDefault
+    // Real-time icon animation toggle (saved as "animateIcons"); default on.
+    property bool cfg_animateIcons: true
+    property bool cfg_animateIconsDefault
 
     // Normalised interface language used for the labels on this page.
     readonly property string lang: I18n.norm(cfg_language)
     // preview follows the style chosen in the Appearance section: the dialog's pending
     // cfg_themeStyle when it is exposed here, otherwise the saved widget style
     property string cfg_themeStyle
+    // Pending state of the icon animation switch, used by the live preview for immediate feedback.
+    readonly property bool animateIcons: cfg_animateIcons !== false
     readonly property string styleId: Themes.norm(cfg_themeStyle ? cfg_themeStyle : savedCfg("themeStyle", cfg_themeStyle))
     readonly property var orderList: Themes.order(cfg_metricOrder)
     readonly property string orderStr: orderList.join(",")
@@ -51,7 +56,8 @@ KCM.SimpleKCM {
     }
 
     implicitWidth: Kirigami.Units.gridUnit * 36
-    implicitHeight: Kirigami.Units.gridUnit * 26
+    // Compact page: just tall enough for the controls, the animation switch and the live preview.
+    implicitHeight: Kirigami.Units.gridUnit * 19
 
     // gently fluctuating sample telemetry for the live previews
     // Gently fluctuating sample telemetry for the live preview.
@@ -227,7 +233,30 @@ KCM.SimpleKCM {
             }
         }
 
-        Item { Layout.fillHeight: true; Layout.minimumHeight: 0 }
+        // ── Real-time icon animation switch ──
+        // Turns the load-driven animation of the CPU / RAM / GPU / swap icons on or off.
+        // The live preview below reacts immediately because it is bound to cfg_animateIcons.
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: Kirigami.Units.largeSpacing
+            QQC2.Label {
+                text: root.tr("animateIcons")
+                font.weight: Font.DemiBold
+            }
+            QQC2.Switch {
+                id: animSwitch
+                checked: root.cfg_animateIcons !== false
+                onToggled: root.cfg_animateIcons = checked
+                Layout.alignment: Qt.AlignVCenter
+            }
+            QQC2.Label {
+                text: root.tr("animateIconsHint")
+                opacity: 0.6
+                font.pixelSize: 11
+                elide: Text.ElideRight
+                Layout.fillWidth: true
+            }
+        }
 
         // ── Compact live preview (immediate feedback when reordering blocks) ──
         // ── Large live preview ──
@@ -270,6 +299,7 @@ KCM.SimpleKCM {
                         anchors.centerIn: parent
                         barHeight: 42
                         style: root.styleId
+                        animateIcons: root.animateIcons
                         metricOrder: root.orderStr
                         cpu: root.sCpu; ram: root.sRam; gpu: root.sGpu; swap: root.sSwap
                         cpuHist: root.hCpu; ramHist: root.hRam; gpuHist: root.hGpu; swapHist: root.hSwap
@@ -277,5 +307,9 @@ KCM.SimpleKCM {
                 }
             }
         }
+
+        // Absorb any extra vertical space below the preview so the preview stays
+        // directly under the controls instead of being pushed to the bottom.
+        Item { Layout.fillHeight: true; Layout.minimumHeight: 0 }
     }
 }

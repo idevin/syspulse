@@ -17,6 +17,8 @@ Item {
     property var history: []
     property real h: 30                  // available height
     property bool loadShift: true        // shift hue toward amber/red with load (glass/liquid)
+    // User setting "animateIcons": when false, the hardware icons are drawn static (no animation clock runs).
+    property bool animateIcons: true
 
     // Animated value that smoothly follows "value".
     property real shown: 0
@@ -85,38 +87,134 @@ Item {
         }
     }
 
-    // shared crisp vector hardware icon (CPU chip / RAM stick / GPU fan / swap layers),
-    // reused by the frameless styles; set "kind", "tint" and "load"
+    // Shared crisp vector hardware icon (CPU chip / RAM stick / GPU fan / swap arrows),
+    // reused by every style that draws an icon: Glass Pill (panel + popup cards),
+    // Clean Rings and Pure Icons. Set "kind", "tint", "load" and "animated".
+    //
+    // Real-time, load-driven animation:
+    //   cpu  - core "heartbeat": the core and its halo pulse, and a brightness wave
+    //          runs around the pins; the beat speeds up and gets stronger with load.
+    //   ram  - a bright scan band travels across the three memory chips, left to right;
+    //          faster and brighter as memory usage climbs.
+    //   gpu  - the fan rotor spins; its speed (RPM) grows with GPU load and it stops
+    //          completely while the GPU is idle / sleeping (load < 1 %).
+    //   swap - two transfer arrows shuttle in opposite directions between the layers;
+    //          still at 0 % swap, faster with a longer travel as swap usage rises.
+    // The clock is a single 30 fps Timer that only runs while the icon is shown,
+    // animation is enabled and the metric is above idle, so a static icon costs nothing.
+    // Every moving part stays inside the fixed icon box and only opacity / rotation /
+    // translation change, so the icon size (and the panel width) never changes.
     component HwIcon: Item {
         id: icon
         property string kind: "cpu"
         property color tint: "#38bdf8"
         property real load: 0
+        // User setting "animateIcons": false keeps the icon crisp and completely static.
+        property bool animated: true
+
         width: parent.width * 0.46; height: width
-        // CPU chip
+
+        // Load clamped to 0..1.
+        readonly property real lv: Math.max(0, Math.min(1, load / 100))
+        // Animation runs only when enabled, visible and the metric is active
+        // (the GPU fan rests below 1 % load, i.e. idle or runtime-suspended GPU).
+        readonly property bool motionOn: animated && visible && (kind === "gpu" ? load >= 1 : load > 0)
+
+        // Seconds of animation time (advanced only while motionOn) and GPU rotor angle (degrees).
+        property real animTime: 0
+        property real rotorAngle: 0
+
+        // CPU: beats per second, ~0.55 Hz at idle .. ~2.6 Hz at full load.
+        readonly property real cpuHz: 0.55 + 2.05 * lv
+        // CPU heartbeat envelope 0..1 (sharp rise, softer fall).
+        readonly property real beat: {
+            if (!motionOn) return 0.6
+            var p = (animTime * cpuHz) % 1
+            return p < 0.35 ? Math.sin(p / 0.35 * Math.PI / 2) : 0.5 + 0.5 * Math.cos((p - 0.35) / 0.65 * Math.PI)
+        }
+        // RAM: scan cycles per second, ~0.35 Hz .. ~1.8 Hz.
+        readonly property real ramHz: 0.35 + 1.45 * lv
+        // RAM scan position 0..1 across the chips.
+        readonly property real scan: motionOn ? (animTime * ramHz) % 1 : -1
+        // SWAP: shuttle cycles per second, ~0.3 Hz .. ~1.6 Hz.
+        readonly property real swapHz: 0.3 + 1.3 * lv
+        // SWAP shuttle phase -1..1 (eased back-and-forth).
+        readonly property real shuttle: motionOn ? Math.sin(animTime * swapHz * 2 * Math.PI) : 0
+        // GPU: rotor speed in degrees per second, ~45 deg/s just above idle .. ~720 deg/s (2 rev/s) at 100 %.
+        readonly property real rotorSpeed: 45 + 675 * lv
+
+        // 30 fps timer instead of a per-frame animation: halves the repaint rate on
+        // 60 Hz panels while the motion stays smooth, keeping plasmashell CPU low.
+        // The clock only runs while motionOn (enabled, visible, metric active).
+        Timer {
+            id: iconClock
+            interval: 33
+            repeat: true
+            running: icon.motionOn
+            property double last: 0
+            onRunningChanged: last = Date.now()
+            onTriggered: {
+                var now = Date.now()
+                var dt = (now - last) / 1000
+                last = now
+                // guard against stalls / clock jumps
+                if (!(dt > 0) || dt > 0.2) dt = 0.033
+                icon.animTime += dt
+                if (icon.kind === "gpu")
+                    icon.rotorAngle = (icon.rotorAngle + dt * icon.rotorSpeed) % 360
+            }
+        }
+        // When animation is switched off, return to the neutral static pose.
+        onAnimatedChanged: if (!animated) { animTime = 0; rotorAngle = 0 }
+
+        /** Brightness wave 0..1 for pin group i (0..2) of the CPU chip. */
+        function pinWave(i) {
+            if (!motionOn) return 0.75
+            var p = (animTime * cpuHz - i * 0.18) % 1
+            if (p < 0) p += 1
+            return 0.45 + 0.55 * Math.max(0, 1 - p * 2.2)
+        }
+        /** Highlight 0..1 of RAM chip i (0..2) under the moving scan band. */
+        function chipScan(i) {
+            if (scan < 0) return 0
+            var c = (i + 0.5) / 3
+            var d = Math.abs(scan - c)
+            return Math.max(0, 1 - d / 0.34)
+        }
+
+        // ── CPU chip: outline, beating core with halo, 3 pins per side ──
         Item {
             anchors.fill: parent; visible: icon.kind === "cpu"
             Rectangle { anchors.fill: parent; anchors.margins: parent.width * 0.2; radius: 2; color: "transparent"; border.width: 1.4; border.color: icon.tint }
+            // soft halo behind the core, breathing with the heartbeat (stays inside the chip outline)
             Rectangle {
-                anchors.centerIn: parent; width: parent.width * 0.26; height: width; radius: 1; color: icon.tint
-                SequentialAnimation on opacity {
-                    running: true; loops: Animation.Infinite
-                    NumberAnimation { from: 0.45; to: 1.0; duration: Math.max(280, 1100 - icon.load * 8); easing.type: Easing.InOutSine }
-                    NumberAnimation { from: 1.0; to: 0.45; duration: Math.max(280, 1100 - icon.load * 8); easing.type: Easing.InOutSine }
-                }
+                anchors.centerIn: parent
+                width: parent.width * 0.4; height: width; radius: width / 2
+                color: icon.tint
+                opacity: icon.motionOn ? (0.08 + 0.30 * icon.beat * (0.4 + 0.6 * icon.lv)) : 0.10
+            }
+            // core: opacity and a slight size pulse follow the heartbeat
+            Rectangle {
+                anchors.centerIn: parent
+                width: parent.width * 0.26; height: width; radius: 1; color: icon.tint
+                opacity: icon.motionOn ? (0.45 + 0.55 * icon.beat) : 1.0
+                scale: icon.motionOn ? (0.86 + 0.14 * icon.beat + 0.06 * icon.lv * icon.beat) : 1.0
             }
             Repeater {
                 model: 3
                 Item {
                     anchors.fill: parent
-                    Rectangle { width: 1.3; height: parent.height * 0.17; color: icon.tint; x: parent.width * (0.3 + index * 0.2) - 0.65; y: 0 }
-                    Rectangle { width: 1.3; height: parent.height * 0.17; color: icon.tint; x: parent.width * (0.3 + index * 0.2) - 0.65; y: parent.height * 0.83 }
-                    Rectangle { height: 1.3; width: parent.width * 0.17; color: icon.tint; y: parent.height * (0.3 + index * 0.2) - 0.65; x: 0 }
-                    Rectangle { height: 1.3; width: parent.width * 0.17; color: icon.tint; y: parent.height * (0.3 + index * 0.2) - 0.65; x: parent.width * 0.83 }
+                    required property int index
+                    readonly property real pw: icon.pinWave(index)
+                    Rectangle { width: 1.3; height: parent.height * 0.17; color: icon.tint; opacity: pw; x: parent.width * (0.3 + index * 0.2) - 0.65; y: 0 }
+                    Rectangle { width: 1.3; height: parent.height * 0.17; color: icon.tint; opacity: pw; x: parent.width * (0.3 + index * 0.2) - 0.65; y: parent.height * 0.83 }
+                    Rectangle { height: 1.3; width: parent.width * 0.17; color: icon.tint; opacity: pw; y: parent.height * (0.3 + index * 0.2) - 0.65; x: 0 }
+                    Rectangle { height: 1.3; width: parent.width * 0.17; color: icon.tint; opacity: pw; y: parent.height * (0.3 + index * 0.2) - 0.65; x: parent.width * 0.83 }
                 }
             }
         }
-        // RAM stick
+
+        // ── RAM stick: outline, three memory chips lit by a moving scan band, bottom contacts ──
         Item {
             anchors.fill: parent; visible: icon.kind === "ram"
             Rectangle { anchors.verticalCenter: parent.verticalCenter; width: parent.width; height: parent.height * 0.62; radius: 1.5; color: "transparent"; border.width: 1.4; border.color: icon.tint }
@@ -125,9 +223,14 @@ Item {
                 Repeater {
                     model: 3
                     Rectangle {
+                        required property int index
                         width: icon.width * 0.2; height: icon.height * 0.32; radius: 0.8; color: icon.tint
-                        opacity: 0.35 + 0.65 * Math.max(0, Math.min(1, icon.load / 100 * 3 - index))
-                        Behavior on opacity { NumberAnimation { duration: 500 } }
+                        // base fill level shows how much memory is used (chips fill left to right)
+                        readonly property real fill: Math.max(0, Math.min(1, icon.load / 100 * 3 - index))
+                        // scan highlight: stronger at higher load
+                        readonly property real glow: icon.chipScan(index) * (0.35 + 0.65 * icon.lv)
+                        opacity: Math.min(1, 0.30 + 0.55 * fill + 0.45 * glow)
+                        Behavior on opacity { enabled: !icon.motionOn; NumberAnimation { duration: 500 } }
                     }
                 }
             }
@@ -136,44 +239,65 @@ Item {
                 Repeater { model: 5; Rectangle { width: 1.2; height: icon.height * 0.14; color: icon.tint; opacity: 0.8 } }
             }
         }
-        // GPU fan
+
+        // ── GPU fan: static outer ring, rotor with three blades spinning by load, static hub ──
         Item {
             id: fan
             anchors.fill: parent; visible: icon.kind === "gpu"
-            property real spin: 0
-            transform: Rotation { origin.x: fan.width / 2; origin.y: fan.height / 2; angle: fan.spin }
-            NumberAnimation on spin { running: fan.visible; loops: Animation.Infinite; from: 0; to: 360; duration: Math.max(500, 4000 - icon.load * 35) }
             Rectangle { anchors.fill: parent; radius: width / 2; color: "transparent"; border.width: 1.3; border.color: icon.tint; opacity: 0.9 }
-            Repeater {
-                model: 3
-                Rectangle {
-                    width: fan.width * 0.2; height: fan.height * 0.36; radius: width / 2; color: icon.tint
-                    x: fan.width / 2 - width / 2; y: fan.height * 0.08
-                    transform: Rotation { origin.x: width / 2; origin.y: fan.height / 2 - fan.height * 0.08; angle: index * 120 }
+            Item {
+                id: rotorItem
+                anchors.fill: parent
+                transform: Rotation { origin.x: rotorItem.width / 2; origin.y: rotorItem.height / 2; angle: icon.rotorAngle }
+                Repeater {
+                    model: 3
+                    Rectangle {
+                        required property int index
+                        width: fan.width * 0.2; height: fan.height * 0.36; radius: width / 2; color: icon.tint
+                        x: fan.width / 2 - width / 2; y: fan.height * 0.08
+                        transform: Rotation { origin.x: width / 2; origin.y: fan.height / 2 - fan.height * 0.08; angle: index * 120 }
+                    }
                 }
             }
             Rectangle { anchors.centerIn: parent; width: fan.width * 0.22; height: width; radius: width / 2; color: "#1b1d24"; border.width: 1.2; border.color: icon.tint }
         }
-        // Swap layers
+
+        // ── SWAP: two memory layers with two transfer arrows moving in opposite directions ──
         Item {
+            id: swapIcon
             anchors.fill: parent; visible: icon.kind === "swap"
-            Rectangle { x: 0; y: parent.height * 0.08; width: parent.width * 0.72; height: parent.height * 0.34; radius: 1.5; color: "transparent"; border.width: 1.3; border.color: icon.tint; opacity: 0.95 }
+            // travel amplitude grows with swap usage (fraction of icon width)
+            readonly property real amp: icon.width * (0.04 + 0.10 * icon.lv)
+            readonly property real ah: Math.max(1.2, icon.height * 0.075)   // arrow stroke
+            readonly property real head: icon.width * 0.17                  // arrow head size
+
+            // upper layer (outlined) and lower layer (filled by swap usage)
+            Rectangle { x: 0; y: parent.height * 0.02; width: parent.width * 0.62; height: parent.height * 0.22; radius: 1.5; color: "transparent"; border.width: 1.2; border.color: icon.tint; opacity: 0.9 }
             Rectangle {
-                x: parent.width * 0.28; y: parent.height * 0.58; width: parent.width * 0.72; height: parent.height * 0.34
-                radius: 1.5; color: icon.tint; opacity: 0.25 + 0.6 * icon.load / 100
+                x: parent.width * 0.38; y: parent.height * 0.76; width: parent.width * 0.62; height: parent.height * 0.22
+                radius: 1.5; color: icon.tint; opacity: 0.25 + 0.6 * icon.lv
                 Behavior on opacity { NumberAnimation { duration: 500 } }
-                border.width: 1.3; border.color: icon.tint
+                border.width: 1.2; border.color: icon.tint
             }
-            Rectangle {
-                width: 2.4; height: 2.4; radius: 1.2; color: icon.tint
-                x: parent.width * 0.86; y: parent.height * 0.2
-                SequentialAnimation on y {
-                    running: icon.load > 1; loops: Animation.Infinite
-                    NumberAnimation { from: icon.height * 0.18; to: icon.height * 0.72; duration: 1100; easing.type: Easing.InOutCubic }
-                    PauseAnimation { duration: 250 }
-                    NumberAnimation { from: icon.height * 0.72; to: icon.height * 0.18; duration: 1100; easing.type: Easing.InOutCubic }
-                    PauseAnimation { duration: 250 }
-                }
+
+            // upper arrow pointing right (RAM -> swap), moves right on the forward stroke
+            Item {
+                x: icon.shuttle * swapIcon.amp
+                y: parent.height * 0.30
+                width: parent.width; height: parent.height * 0.18
+                Rectangle { x: parent.width * 0.06; anchors.verticalCenter: parent.verticalCenter; width: parent.width * 0.80; height: swapIcon.ah; radius: height / 2; color: icon.tint }
+                Rectangle { width: swapIcon.head; height: swapIcon.ah; radius: height / 2; color: icon.tint; x: parent.width * 0.86 - width * 0.75; y: parent.height / 2 - height * 0.85; rotation: 45; transformOrigin: Item.Right }
+                Rectangle { width: swapIcon.head; height: swapIcon.ah; radius: height / 2; color: icon.tint; x: parent.width * 0.86 - width * 0.75; y: parent.height / 2 - height * 0.15; rotation: -45; transformOrigin: Item.Right }
+            }
+            // lower arrow pointing left (swap -> RAM), moves opposite to the upper arrow
+            Item {
+                x: -icon.shuttle * swapIcon.amp
+                y: parent.height * 0.52
+                width: parent.width; height: parent.height * 0.18
+                opacity: 0.85
+                Rectangle { x: parent.width * 0.14; anchors.verticalCenter: parent.verticalCenter; width: parent.width * 0.80; height: swapIcon.ah; radius: height / 2; color: icon.tint }
+                Rectangle { width: swapIcon.head; height: swapIcon.ah; radius: height / 2; color: icon.tint; x: parent.width * 0.14 - width * 0.25; y: parent.height / 2 - height * 0.85; rotation: -45; transformOrigin: Item.Left }
+                Rectangle { width: swapIcon.head; height: swapIcon.ah; radius: height / 2; color: icon.tint; x: parent.width * 0.14 - width * 0.25; y: parent.height / 2 - height * 0.15; rotation: 45; transformOrigin: Item.Left }
             }
         }
     }
@@ -216,93 +340,11 @@ Item {
                         }
                     }
                 }
-                Item {
-                    id: icon
+                HwIcon {
                     anchors.centerIn: parent
                     width: parent.width * 0.46; height: width
-                    // CPU chip
-                    Item {
-                        anchors.fill: parent; visible: m.kind === "cpu"
-                        Rectangle { anchors.fill: parent; anchors.margins: parent.width * 0.2; radius: 2; color: "transparent"; border.width: 1.4; border.color: m.accent }
-                        Rectangle {
-                            anchors.centerIn: parent; width: parent.width * 0.26; height: width; radius: 1; color: m.accent
-                            SequentialAnimation on opacity {
-                                running: true; loops: Animation.Infinite
-                                NumberAnimation { from: 0.45; to: 1.0; duration: Math.max(280, 1100 - m.shown * 8); easing.type: Easing.InOutSine }
-                                NumberAnimation { from: 1.0; to: 0.45; duration: Math.max(280, 1100 - m.shown * 8); easing.type: Easing.InOutSine }
-                            }
-                        }
-                        Repeater {
-                            model: 3
-                            Item {
-                                anchors.fill: parent
-                                Rectangle { width: 1.3; height: parent.height * 0.17; color: m.accent; x: parent.width * (0.3 + index * 0.2) - 0.65; y: 0 }
-                                Rectangle { width: 1.3; height: parent.height * 0.17; color: m.accent; x: parent.width * (0.3 + index * 0.2) - 0.65; y: parent.height * 0.83 }
-                                Rectangle { height: 1.3; width: parent.width * 0.17; color: m.accent; y: parent.height * (0.3 + index * 0.2) - 0.65; x: 0 }
-                                Rectangle { height: 1.3; width: parent.width * 0.17; color: m.accent; y: parent.height * (0.3 + index * 0.2) - 0.65; x: parent.width * 0.83 }
-                            }
-                        }
-                    }
-                    // RAM stick
-                    Item {
-                        anchors.fill: parent; visible: m.kind === "ram"
-                        Rectangle { anchors.verticalCenter: parent.verticalCenter; width: parent.width; height: parent.height * 0.62; radius: 1.5; color: "transparent"; border.width: 1.4; border.color: m.accent }
-                        Row {
-                            anchors.centerIn: parent; spacing: parent.width * 0.08
-                            Repeater {
-                                model: 3
-                                Rectangle {
-                                    width: icon.width * 0.2; height: icon.height * 0.32; radius: 0.8; color: m.accent
-                                    opacity: 0.35 + 0.65 * Math.max(0, Math.min(1, m.shown / 100 * 3 - index))
-                                    Behavior on opacity { NumberAnimation { duration: 500 } }
-                                }
-                            }
-                        }
-                        Row {
-                            anchors.horizontalCenter: parent.horizontalCenter; y: parent.height * 0.81; spacing: 1.5
-                            Repeater { model: 5; Rectangle { width: 1.2; height: icon.height * 0.14; color: m.accent; opacity: 0.8 } }
-                        }
-                    }
-                    // GPU fan
-                    Item {
-                        id: fan
-                        anchors.fill: parent; visible: m.kind === "gpu"
-                        property real spin: 0
-                        transform: Rotation { origin.x: fan.width / 2; origin.y: fan.height / 2; angle: fan.spin }
-                        NumberAnimation on spin { running: fan.visible; loops: Animation.Infinite; from: 0; to: 360; duration: Math.max(500, 4000 - m.shown * 35) }
-                        Rectangle { anchors.fill: parent; radius: width / 2; color: "transparent"; border.width: 1.3; border.color: m.accent; opacity: 0.9 }
-                        Repeater {
-                            model: 3
-                            Rectangle {
-                                width: fan.width * 0.2; height: fan.height * 0.36; radius: width / 2; color: m.accent
-                                x: fan.width / 2 - width / 2; y: fan.height * 0.08
-                                transform: Rotation { origin.x: width / 2; origin.y: fan.height / 2 - fan.height * 0.08; angle: index * 120 }
-                            }
-                        }
-                        Rectangle { anchors.centerIn: parent; width: fan.width * 0.22; height: width; radius: width / 2; color: "#1b1d24"; border.width: 1.2; border.color: m.accent }
-                    }
-                    // Swap layers
-                    Item {
-                        anchors.fill: parent; visible: m.kind === "swap"
-                        Rectangle { x: 0; y: parent.height * 0.08; width: parent.width * 0.72; height: parent.height * 0.34; radius: 1.5; color: "transparent"; border.width: 1.3; border.color: m.accent; opacity: 0.95 }
-                        Rectangle {
-                            x: parent.width * 0.28; y: parent.height * 0.58; width: parent.width * 0.72; height: parent.height * 0.34
-                            radius: 1.5; color: m.accent; opacity: 0.25 + 0.6 * m.shown / 100
-                            Behavior on opacity { NumberAnimation { duration: 500 } }
-                            border.width: 1.3; border.color: m.accent
-                        }
-                        Rectangle {
-                            width: 2.4; height: 2.4; radius: 1.2; color: m.accent
-                            x: parent.width * 0.86; y: parent.height * 0.2
-                            SequentialAnimation on y {
-                                running: m.shown > 1; loops: Animation.Infinite
-                                NumberAnimation { from: icon.height * 0.18; to: icon.height * 0.72; duration: 1100; easing.type: Easing.InOutCubic }
-                                PauseAnimation { duration: 250 }
-                                NumberAnimation { from: icon.height * 0.72; to: icon.height * 0.18; duration: 1100; easing.type: Easing.InOutCubic }
-                                PauseAnimation { duration: 250 }
-                            }
-                        }
-                    }
+                    kind: m.kind; tint: m.accent; load: m.shown
+                    animated: m.animateIcons
                 }
             }
             Text { renderType: Text.NativeRendering;
@@ -784,7 +826,7 @@ Item {
                 HwIcon {
                     anchors.centerIn: parent
                     width: parent.width * 0.46; height: width
-                    kind: m.kind; tint: m.accent; load: m.shown
+                    kind: m.kind; tint: m.accent; load: m.shown; animated: m.animateIcons
                 }
             }
             Text {
@@ -813,7 +855,7 @@ Item {
             HwIcon {
                 width: pi.is; height: pi.is
                 anchors.verticalCenter: parent.verticalCenter
-                kind: m.kind; tint: m.accent; load: m.shown
+                kind: m.kind; tint: m.accent; load: m.shown; animated: m.animateIcons
             }
             Text {
                 id: piT

@@ -19,6 +19,9 @@ KCM.SimpleKCM {
     // cfg_ values when exposed here, otherwise the saved widget configuration
     property string cfg_language
     property string cfg_metricOrder
+    // Real-time icon animation setting (edited in the General section); pending dialog value when exposed.
+    property bool cfg_animateIcons
+    readonly property bool animateIcons: (cfg_animateIcons === undefined ? savedCfg("animateIcons", true) : cfg_animateIcons) !== false
 
     // Normalised language, selected style and block order used by the previews.
     readonly property string lang: I18n.norm(cfg_language ? cfg_language : savedCfg("language", cfg_language))
@@ -111,6 +114,7 @@ KCM.SimpleKCM {
                     anchors.centerIn: parent
                     barHeight: 42
                     style: root.styleId
+                    animateIcons: root.animateIcons
                     metricOrder: root.orderStr
                     cpu: root.sCpu; ram: root.sRam; gpu: root.sGpu; swap: root.sSwap
                     cpuHist: root.hCpu; ramHist: root.hRam; gpuHist: root.hGpu; swapHist: root.hSwap
@@ -187,6 +191,7 @@ KCM.SimpleKCM {
                                 anchors.centerIn: parent
                                 barHeight: 42
                                 style: tile.sid
+                                animateIcons: root.animateIcons
                                 metricOrder: root.orderStr
                                 cpu: root.sCpu; ram: root.sRam; gpu: root.sGpu; swap: root.sSwap
                                 cpuHist: root.hCpu; ramHist: root.hRam; gpuHist: root.hGpu; swapHist: root.hSwap

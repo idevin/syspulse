@@ -27,6 +27,8 @@ Item {
     // extra pixels the frame may grow beyond barHeight (into the panel padding)
     // Extra pixels the frame may grow beyond barHeight (into the panel padding).
     property real extraHeight: 0
+    // User setting "animateIcons": forwarded to every MetricBadge (real-time icon animation on/off).
+    property bool animateIcons: true
 
     // Normalised style identifier and its theme definition.
     readonly property string st: Themes.norm(style)
@@ -305,6 +307,7 @@ Item {
                         kind: cell.k
                         h: row.ih
                         loadShift: bar.th.loadShift
+                        animateIcons: bar.animateIcons
                         baseColor: Themes.color(bar.st, cell.k)
                         value: cell.k === "cpu" ? bar.cpu : cell.k === "ram" ? bar.ram : cell.k === "gpu" ? bar.gpu : bar.swap
                         history: cell.k === "cpu" ? bar.cpuHist : cell.k === "ram" ? bar.ramHist : cell.k === "gpu" ? bar.gpuHist : bar.swapHist

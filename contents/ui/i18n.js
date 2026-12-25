@@ -40,6 +40,8 @@ en: {
   style: "Design style",
   preview: "Live preview",
   previewHint: "Sample data, gently animated",
+  animateIcons: "Icon animation",
+  animateIconsHint: "Animate the CPU, RAM, GPU and swap icons in real time according to load",
   selected: "Selected",
   styles: {
     glass_pill: ["Glass Pill", "Frosted dark pill with animated progress rings"],
@@ -82,6 +84,8 @@ ru: {
   style: "Стиль оформления",
   preview: "Живое превью",
   previewHint: "Пример данных, плавно меняется",
+  animateIcons: "Анимация иконок",
+  animateIconsHint: "Анимировать иконки CPU, RAM, GPU и swap в реальном времени в зависимости от нагрузки",
   selected: "Выбрано",
   styles: {
     glass_pill: ["Стеклянная капсула", "Матовая тёмная капсула с анимированными кольцами"],
@@ -124,6 +128,8 @@ de: {
   style: "Designstil",
   preview: "Live-Vorschau",
   previewHint: "Beispieldaten, sanft animiert",
+  animateIcons: "Symbolanimation",
+  animateIconsHint: "CPU-, RAM-, GPU- und Swap-Symbole in Echtzeit je nach Auslastung animieren",
   selected: "Ausgewählt",
   styles: {
     glass_pill: ["Glaskapsel", "Mattierte dunkle Kapsel mit animierten Fortschrittsringen"],
@@ -166,6 +172,8 @@ zh: {
   style: "设计风格",
   preview: "实时预览",
   previewHint: "示例数据，轻柔变化",
+  animateIcons: "图标动画",
+  animateIconsHint: "根据负载实时动画显示 CPU、RAM、GPU 和交换空间图标",
   selected: "已选择",
   styles: {
     glass_pill: ["玻璃胶囊", "磨砂深色胶囊，带动态进度环"],

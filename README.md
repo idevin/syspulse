@@ -14,6 +14,8 @@ Real-time **CPU · RAM · GPU · Swap** monitor for the **KDE Plasma 6** panel, 
 - Configurable refresh interval (250–60 000 ms, default 1500 ms) and block order (default `cpu,ram,gpu,swap`)
 - Interface languages: **English (default)**, Русский, Deutsch, 简体中文
 - Reads CPU/memory from `/proc`; does not wake a suspended NVIDIA dGPU
+- Real-time, load-driven animation of the CPU, RAM, GPU and swap icons (heartbeat and pin wave, memory-chip scan, GPU fan speed, swap transfer arrows)
+- **Icon animation** toggle in the General settings (on by default)
 
 ## Screenshots
 
@@ -44,9 +46,9 @@ From the KDE Store: *Add Widgets…* → *Get New Widgets…* → *Download New 
 From a [release file](https://github.com/idevin/syspulse/releases/latest):
 
 ```bash
-kpackagetool6 --type Plasma/Applet --install org.id.syspulse-2.0.0.plasmoid
+kpackagetool6 --type Plasma/Applet --install org.id.syspulse-2.1.0.plasmoid
 # or upgrade:
-kpackagetool6 --type Plasma/Applet --upgrade org.id.syspulse-2.0.0.plasmoid
+kpackagetool6 --type Plasma/Applet --upgrade org.id.syspulse-2.1.0.plasmoid
 ```
 
 From a source checkout (repository root contains `metadata.json` and `contents/`):
@@ -62,7 +64,7 @@ Log out and back in, or restart Plasma (`systemctl --user restart plasma-plasmas
 
 Right-click the widget → *Configure SysPulse…*
 
-- **General:** interface language, update interval, block order
+- **General:** interface language, update interval, block order, icon animation toggle, with a compact live preview directly below the controls
 - **Appearance:** design style with a pinned live preview and a scrollable gallery
 
 ## Tests
@@ -74,7 +76,7 @@ python3 tests/test_gpu.py
 ## Building the package
 
 ```bash
-zip -r org.id.syspulse-2.0.0.plasmoid metadata.json contents LICENSE
+zip -r org.id.syspulse-2.1.0.plasmoid metadata.json contents LICENSE
 ```
 
 ## Support & Donations
