@@ -77,6 +77,19 @@ python3 tests/test_gpu.py
 zip -r org.id.syspulse-2.0.0.plasmoid metadata.json contents LICENSE
 ```
 
+## Support & Donations
+
+If SysPulse is useful to you, consider supporting its development. 💙
+**All donations go toward paying for the developer server** that hosts builds, testing and development.
+
+| | Method | Network | Address |
+|:---:|:---|:---:|:---|
+| 🪙 | **Crypto** | `TRC-20` | `THE9R17iLeBTgq2d9FprJkPTjZuWGmt8p3` |
+
+> 📋 Click the copy icon next to the address to copy it, and please send funds **only via the TRC-20 network**.
+
+Thank you for keeping the project running! 🙏
+
 ## License
 
 [GPL-3.0-or-later](LICENSE) © Ilya Devin
